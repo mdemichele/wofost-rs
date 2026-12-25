@@ -53,6 +53,10 @@ rates, `WeatherDay::from_observations` works them out.
 
 ## Browser demo
 
+A crop planner that runs the model in the browser: pick a place, crop, planting
+month and watering, compare crops by month, or browse the weather. Harvests are
+best-case and shown at typical harvest moisture.
+
 ```sh
 cd demo && ./make-wasm-js.sh && python3 -m http.server
 ```

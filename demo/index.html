@@ -3,69 +3,113 @@
 <head>
 <meta charset="utf-8">
 <title>Crop season simulator</title>
-<meta name="claude:search" content="Interactive crop growth simulator running the WOFOST 7.2 model in the browser. Pick a place in Hawaii or Europe, a crop, planting date, soil, rainfall and irrigation, then scrub through the season and watch the canopy, roots and soil water change. Illustrated field cross-section with a growth chart and a planting date comparison. Also: crop model, yield calculator, farm simulation.">
+<meta name="claude:search" content="Crop planner for Hawaii and Europe. Choose a place, crop, planting month, watering and plot size, and see the estimated harvest in pounds, the water needed in gallons, and an illustrated field through the season. Tabs compare crops by planting month and show daily weather charts. Also: planting calendar, irrigation calculator, yield estimator, farm simulator, WOFOST.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rokkitt:wght@700&family=Work+Sans:wght@400;600&display=swap">
 <style>
-:root{color-scheme:light dark;--sky:light-dark(#f6d34a,#1d2f4f);--ink:light-dark(#2a1a10,#f7ead2);--bg:light-dark(#fffdf6,#1a120c);--soil:light-dark(#8a5533,#5a3620);--wet:light-dark(#3a2114,#22120a);--leaf:light-dark(#2f7a35,#58a84f);--beet:light-dark(#b3204d,#ff6f91);--line:light-dark(#d9cbb4,#4a382a);--free:light-dark(#f6d34a,#7f9fd6);--water:light-dark(#1769a8,#6db7ee)}
+:root{color-scheme:light dark;--sky:light-dark(#f6d34a,#1d2f4f);--ink:light-dark(#2a1a10,#f7ead2);--bg:light-dark(#fffdf6,#1a120c);--soil:light-dark(#8a5533,#5a3620);--wet:light-dark(#3a2114,#22120a);--leaf:light-dark(#2f7a35,#58a84f);--beet:light-dark(#b3204d,#ff6f91);--line:light-dark(#d9cbb4,#4a382a);--free:light-dark(#f6d34a,#7f9fd6);--water:light-dark(#1769a8,#6db7ee);--cream:#fff8ea}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
-*{box-sizing:border-box;min-width:0}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Work Sans",system-ui,sans-serif;overflow-x:clip}
 h1,h2,.big{font-family:Rokkitt,Rockwell,Georgia,serif;font-weight:700;line-height:1.05;margin:0}
-h1{font-size:clamp(32px,6vw,52px)}h2{font-size:26px}p{margin:.4em 0;max-width:68ch}
-.band{padding:24px max(16px,calc((100vw - 1180px)/2))}
+h1{font-size:clamp(32px,6vw,48px)}h2{font-size:26px}p{margin:.4em 0;max-width:68ch}
+.band{padding:24px max(16px,calc((100vw - 1120px)/2))}
 svg{display:block;width:100%}svg text{font:14px "Work Sans",system-ui,sans-serif;fill:var(--ink)}
+button,select,input[type=number]{min-height:44px;font:600 16px "Work Sans",system-ui,sans-serif;border-radius:6px;border:1.5px solid var(--ink);background:var(--bg);color:var(--ink);padding:0 12px}
+button{cursor:pointer}button.go{background:var(--ink);color:var(--bg)}select,input[type=number]{width:100%;font-weight:400}
+input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--beet)}label{display:block;font-weight:600}label span{float:right;font-weight:400}
+:focus-visible{outline:3px solid var(--water);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
 <style>
-.top{background:var(--sky);padding-bottom:0}header p{margin-bottom:0;padding-bottom:8px}#field{height:clamp(300px,46vh,430px)}
-.scrub{background:var(--soil);color:#fff8ea;display:flex;gap:14px;align-items:center;padding-block:10px}
-.scrub output{flex:0 0 12.5em;font-weight:600}.scrub input{flex:1}.scrub button{background:#fff8ea;color:#2a1a10}
-button{min-height:44px;padding:0 18px;border:0;border-radius:6px;font:600 16px "Work Sans",system-ui,sans-serif;cursor:pointer;background:var(--ink);color:var(--bg)}
-input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--beet)}
-:focus-visible{outline:3px solid var(--water);outline-offset:2px}
+.top{background:var(--sky)}nav{display:flex;gap:8px;margin-top:14px}nav a{flex:0 1 150px;text-align:center;padding:10px 6px;border-radius:6px;font-weight:600;color:var(--ink);text-decoration:none;border:1.5px solid var(--ink)}
+nav a[aria-current]{background:var(--ink);color:var(--bg)}
+.pick{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px;max-width:620px}
+</style>
+<header class="band top"><h1>What should I plant, and when?</h1>
+<nav aria-label="Views"><a href="#plan">Plan</a><a href="#compare">Compare</a><a href="#weather">Weather</a></nav>
+<div class="pick"><label>Place<select id="place"></select></label><label id="croplabel">Crop<select id="crop"></select></label></div>
+<p id="fail" role="alert" hidden></p></header>
+
+<main>
+<section id="v-plan">
+<style>
+.answer{background:var(--sky);padding-top:0;padding-bottom:16px}.answer .big{font-size:clamp(44px,11vw,76px);display:block}.answer p{margin:4px 0;font-size:18px}
+#field{height:clamp(240px,36vh,340px);background:var(--sky)}
+.scrub{background:var(--soil);color:var(--cream);display:flex;gap:14px;align-items:center;padding-block:10px}.scrub output{flex:0 0 12.5em;font-weight:600}.scrub input{flex:1}.scrub button{background:var(--cream);color:#2a1a10;border:0}
 @media(max-width:560px){.scrub{flex-wrap:wrap}.scrub output{flex:1}.scrub input{flex:1 0 100%;order:3}}
 </style>
-<header class="band top"><h1>Grow a crop, one day at a time</h1><p id="lead">Loading the crop model…</p></header>
-<div class="top" style="padding:0"><svg id="field" role="img" aria-label="Cross-section of the field on the chosen day"></svg></div>
+<div class="band answer" aria-live="polite"><span class="big" id="yield">…</span><p id="verdict">Loading the crop model…</p></div>
+<svg id="field" role="img" aria-label="The field on the chosen day"></svg>
 <div class="band scrub"><button id="play" type="button">Play</button><output id="when" for="day"></output><input id="day" type="range" min="0" max="1" value="0" aria-label="Day of the season"></div>
 
 <style>
-.set{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:14px 28px}
-label{display:block;font-weight:600}label span{float:right;font-weight:400}
-select{width:100%;height:44px;font:16px "Work Sans",system-ui,sans-serif;padding:0 10px;border:1.5px solid var(--ink);border-radius:6px;background:var(--bg);color:var(--ink)}
-.fig{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:18px;border-top:3px solid var(--ink);padding-top:16px;margin-top:22px}
-.big{font-size:38px;display:block}.fig .big.y{color:var(--beet)}
+#months{display:flex;gap:3px;height:170px;margin-top:10px}#months button{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:stretch;padding:0;border:0;background:none;font-size:14px;font-weight:400;gap:4px}
+#months i{display:block;background:var(--leaf);border-radius:3px 3px 0 0;min-height:3px}#months [aria-pressed=true] i{background:var(--beet)}#months [aria-pressed=true]{font-weight:600}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px 32px;margin-top:12px;align-items:end}
+.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;list-style:none;padding:0;margin:14px 0 0}.steps li{border-top:4px solid var(--leaf);padding-top:8px}.steps b{display:block;font-size:19px}
+@media(max-width:480px){.steps{grid-template-columns:1fr 1fr}}
+summary{min-height:44px;display:flex;align-items:center;font-weight:600;cursor:pointer;text-decoration:underline}
 </style>
-<main>
-<section class="band">
-<div class="set">
-<label>Place<select id="place"></select></label>
-<label>Crop<select id="crop"></select></label>
-<label>Soil<select id="soil"><option value="site"></option><option value="sand">Sandy, dries fast</option><option value="loam">Loam</option><option value="clay">Clay loam, holds water</option></select></label>
-<label>Start of crop <span id="shiftv"></span><input id="shift" type="range" min="0" max="60" value="0"></label>
-<label>Rainfall <span id="rainv"></span><input id="rain" type="range" min="0" max="200" step="10" value="100"></label>
-<label>Irrigation every 10 days <span id="irrv"></span><input id="irr" type="range" min="0" max="100" step="5" value="30"></label>
-</div>
-<div class="fig" id="fig" aria-live="polite"></div>
+<div class="band"><h2>When to plant</h2><p id="monthtip"></p><div id="months" role="group" aria-label="Planting date"></div></div>
+<div class="band"><h2>How to water</h2>
+<div class="two"><label>Each watering <span id="irrv"></span><input id="irr" type="range" min="0" max="60" step="2.5" value="25"></label>
+<label>How often<select id="freq"><option value="3">Every 3 days</option><option value="7" selected>Every week</option><option value="10">Every 10 days</option><option value="14">Every 2 weeks</option></select></label></div>
+<p><button id="least" class="go" type="button">Find the least water that works</button></p><p id="watertip" aria-live="polite"></p>
+<div class="two"><label>Plot size<input id="area" type="number" min="1" step="any" value="1000" inputmode="decimal"></label><label>Measured in<select id="unit"><option value="sqft">Square feet (US units)</option><option value="acre">Acres (US units)</option><option value="m2">Square metres (metric)</option><option value="ha">Hectares (metric)</option></select></label></div>
+<details id="more"><summary>Soil and rainfall</summary><div class="two"><label>Soil<select id="soil"><option value="site"></option><option value="sand">Sandy, dries fast</option><option value="loam">Loam</option><option value="clay">Clay loam, holds water</option></select></label><label>Rainfall<select id="rain"><option value="0.5">Dry year, half the rain</option><option value="1" selected>As recorded</option><option value="1.5">Wet year, half as much again</option></select></label></div></details></div>
+<div class="band"><h2>Your season</h2><ol class="steps" id="steps"></ol></div>
+<div class="band"><h2>Water in the soil</h2><p>How full the root zone is. Bars show rain and watering. When the line nears empty, growth slows or stops.</p><svg id="soilchart" height="240" role="img" aria-label="Soil water through the season"></svg></div>
 </section>
 
-<section class="band"><h2>What water costs you</h2><p>Dry weight of leaves, stems and the harvested part, in kg/ha. The gap is growth lost to dry soil.</p><svg id="chart" height="300" role="img" aria-label="Growth with and without water limits"></svg></section>
-<section class="band"><h2>When should it go in?</h2><p id="sweept"></p><svg id="sweep" height="240" role="img" aria-label="Yield by start date"></svg></section>
+<section id="v-compare" class="band" hidden>
+<style>
+#grid{width:100%;border-collapse:separate;border-spacing:3px;table-layout:fixed;margin-top:12px}#grid th{text-align:left;font-weight:600;padding:4px;overflow-wrap:break-word}#grid td{padding:0}
+#grid button{width:100%;border:0;border-radius:4px;padding:0 4px;color:#fff;font-size:15px}#grid td.none{text-align:center;opacity:.7}
+</style>
+<h2 id="cmptitle"></h2><p id="cmptip"></p>
+<table id="grid"></table>
+</section>
+
+<section id="v-weather" class="band" hidden>
+<style>
+#wtable{width:100%;border-collapse:collapse;margin-top:16px;table-layout:fixed}#wtable th,#wtable td{text-align:right;padding:8px 4px;border-bottom:1px solid var(--line)}#wtable th:first-child{text-align:left}
+</style>
+<h2 id="wtitle"></h2><p id="wsum"></p>
+<label style="max-width:320px">Show<select id="metric"><option value="rain">Rain</option><option value="temp">High and low temperature</option><option value="sun">Sunlight</option><option value="et">Water a crop needs</option></select></label>
+<svg id="wchart" height="260" role="img" aria-label="Daily weather"></svg>
+<label><output id="wday" for="wd"></output><input id="wd" type="range" min="0" max="1" value="0" aria-label="Day of the year"></label>
+<table id="wtable"></table>
+<p><button id="copy" type="button">Copy daily data as CSV</button> <span id="copied" role="status"></span></p>
+<p id="wsource"></p>
+</section>
 </main>
-<footer class="band" style="background:var(--soil);color:#fff8ea"><p>Runs WOFOST 7.2 on your device, using a Rust port of <a style="color:inherit" href="https://github.com/ajwdewit/pcse">PCSE</a> by Wageningen Environmental Research (EUPL). Not affiliated with or endorsed by them. Hawaii uses 2025 weather from the Kahului and Hilo airport stations (Iowa Environmental Mesonet) with NASA POWER sunlight, and general tropical crop settings from Van Heemst (1988) that have not been tuned to Hawaii varieties. Its soil is a typical loam, not the real local soil. Tropical corn yield counts the whole ear. The European places use the 2010 cases from PCSE's test files. Yields are dry weight and leave out pests, disease and nutrient shortages, so treat them as a comparison, not a forecast.</p></footer>
+
+<footer class="band" style="background:var(--soil);color:var(--cream)"><h2>How far to trust this</h2><p>These are best-case harvests. The model leaves out pests, disease, weeds and poor soil fertility, so real harvests are usually well below them. Use it to compare months, crops and watering.</p><p>Hawaii uses one year of airport weather (2025), repeated when a season runs past December, a typical loam soil, and general tropical crop settings from 1988 that aren't tuned to Hawaii varieties. The European places use 2010 weather and settings from the original model's test files. Each season starts with moderately moist soil. Harvest weight adds typical water content back to the model's dry weight; tropical corn counts the whole ear.</p><p>Runs WOFOST 7.2 on your device through <a style="color:inherit" href="https://github.com/mdemichele/wofost-rs">wofost-rs</a>, a Rust port of <a style="color:inherit" href="https://github.com/ajwdewit/pcse">PCSE</a> by Wageningen Environmental Research (EUPL). Not affiliated with or endorsed by them.</p></footer>
 
 <script src="wofost-wasm.js"></script>
 <script>
 {
-const $=i=>document.getElementById(i),NS='http://www.w3.org/2000/svg',DAY=864e5;
-const SOILS={sand:{SMW:.04,SMFCF:.12,SM0:.39},loam:{SMW:.10,SMFCF:.27,SM0:.43},clay:{SMW:.18,SMFCF:.36,SM0:.46}};
+const $=i=>document.getElementById(i),DAY=864e5,css=v=>`var(--${v})`;
+const SOILS={sand:{SMW:.04,SMFCF:.12,SM0:.39,SMLIM:.12},loam:{SMW:.10,SMFCF:.27,SM0:.43,SMLIM:.27},clay:{SMW:.18,SMFCF:.36,SM0:.46,SMLIM:.36}};
+// Share of harvest weight that is water, and what gets harvested.
+const WATER={sweetpotato:.77,potato:.79,beet:.76,maize:.155,barley:.14,peanut:.09};
+const PART={sweetpotato:'roots',potato:'tubers',beet:'beets',maize:'ears',barley:'grain',peanut:'pods'};
+const CALL={sweetpotato:'sweet potatoes',potato:'potatoes',beet:'sugar beets',maize:'corn ears',barley:'barley grain',peanut:'peanuts in the shell'};
+const part=c=>c.id==='maize'&&c.name.includes('Grain')?'grain':PART[c.id];
+const M2={sqft:.09290304,acre:4046.8564,m2:1,ha:1e4};
 const ms=s=>Date.parse(s+'T00:00Z'),iso=t=>new Date(t).toISOString().slice(0,10);
-const nice=s=>new Date(ms(s)).toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'UTC'});
-const num=x=>Math.round(x).toLocaleString('en-US'),css=v=>`var(--${v})`;
-let wasm,places,dry,wet,timer,took=0;
+const nice=s=>new Date(ms(s)).toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'UTC'}),mon=s=>nice(s).slice(0,3);
+const us=()=>/sqft|acre/.test($('unit').value);
+const num=x=>x>=100?Math.round(+x.toPrecision(3)).toLocaleString('en-US'):x>=10?String(Math.round(x)):x.toFixed(1);
+const kg=x=>us()?num(x*2.20462)+' lb':num(x)+' kg';
+const depth=mm=>us()?(mm/25.4).toFixed(mm<254?1:0)+' in':Math.round(mm)+' mm';
+const vol=l=>us()?num(l/3.78541)+' gallons':l>=1e4?num(l/1000)+' m³':num(l)+' litres';
+const deg=c=>us()?Math.round(c*1.8+32)+'°F':Math.round(c)+'°C';
+const area=()=>Math.max(.0001,+$('area').value||1)*M2[$('unit').value];
+let wasm,places,cur={start:null},dry,wet,timer,tip='';
 
 function model(s){
   const b=new TextEncoder().encode(JSON.stringify(s)),p=wasm.wofost_alloc(b.length),q=wasm.wofost_alloc(4);
@@ -73,110 +117,155 @@ function model(s){
   const r=wasm.wofost_run(p,b.length,q),n=new DataView(wasm.memory.buffer).getUint32(q,true);
   const o=JSON.parse(new TextDecoder().decode(new Uint8Array(wasm.memory.buffer,r,n)));
   wasm.wofost_free(p,b.length);wasm.wofost_free(q,4);wasm.wofost_free(r,n);
-  if(o.error)throw Error(o.error);
-  return o.ok;
+  if(o.error)throw Error(o.error);return o.ok;
 }
 const place=()=>places.find(p=>p.id===$('place').value),crop=()=>place().crops.find(c=>c.id===$('crop').value);
-function run(mode,shift){
-  const p=place(),c=crop(),rain=$('rain').value/100,mm=+$('irr').value,start=ms(c.schedule.crop_start)+shift*DAY;
-  const end=ms(p.weather_start)+(p.weather.length-1)*DAY,irrigation=[];
-  if(mm)for(let t=start+10*DAY;t<end&&t<start+120*DAY;t+=10*DAY)irrigation.push({date:iso(t),amount:mm/10,efficiency:1});
-  const o=model({mode,latitude:p.latitude,crop:c.params,soil:{...p.soil,...SOILS[$('soil').value],...(SOILS[$('soil').value]?{SMLIM:SOILS[$('soil').value].SMFCF}:{})},
-    schedule:{crop_start:iso(start),start_type:c.schedule.start_type,end_type:'earliest',crop_end:iso(end),max_duration:365,irrigation},
-    weather_start:p.weather_start,weather:p.weather.map(r=>{const d=Object.fromEntries(p.columns.map((k,i)=>[k,r[i]]));d.rain*=rain;return d})});
-  o.daily=o.daily.filter(d=>d.dvs!==null);
-  return o;
+// A full year of weather can be repeated, so any planting month works.
+const full=p=>p.weather.length>=365;
+function starts(p){
+  const a=ms(p.weather_start);
+  return full(p)?Array.from({length:12},(_,m)=>iso(Date.UTC(p.year,m,1))):Array.from({length:7},(_,i)=>iso(a+i*15*DAY));
 }
-function update(){
-  const c=crop(),shift=+$('shift').value,t=performance.now();
-  dry=run('water_limited',shift);wet=run('potential',shift);
-  const sown=c.schedule.start_type==='sowing',start=ms(c.schedule.crop_start)+shift*DAY;
-  $('shiftv').textContent=(sown?'sown ':'emerges ')+nice(iso(start));
-  $('rainv').textContent=$('rain').value+'% of '+place().year;$('irrv').textContent=+$('irr').value?$('irr').value+' mm':'none';
-  const s=dry.summary,w=wet.summary,lost=w.twso>0?Math.max(0,1-s.twso/w.twso)*100:0;
-  $('lead').textContent=`${c.name}, ${place().name}: ${num(s.twso)} kg/ha dry yield, `+(lost<3?'with almost nothing lost to dry soil.':`${Math.round(lost)}% below what the sunlight allowed.`);
-  const F=[['Dry yield, kg/ha',num(s.twso),'y'],['With unlimited water',num(w.twso)],['Water used by the crop',num(s.ctrat*10)+' mm'],['Peak leaf area',s.laimax.toFixed(1)+' m²/m²'],[s.dom?'Ripe':'Still unripe at the end',nice(s.dom||s.doh)]];
-  $('fig').innerHTML=F.map(([k,v,y])=>`<div><span class="big ${y||''}">${v}</span>${k}</div>`).join('');
+const soilOf=p=>({...p.soil,...SOILS[$('soil').value]});
+function run(mode,p,c,start,mm,every){
+  const a=ms(p.weather_start),i0=Math.round((ms(start)-a)/DAY),n=Math.min(full(p)?330:p.weather.length-i0,330),rain=+$('rain').value,k=p.columns;
+  const weather=Array.from({length:n},(_,i)=>{const r=p.weather[(i0+i)%p.weather.length],d={};k.forEach((x,j)=>d[x]=r[j]);d.rain*=rain;return d});
+  const irrigation=[];if(mm)for(let i=every;i<Math.min(n-1,250);i+=every)irrigation.push({date:iso(ms(start)+i*DAY),amount:mm/10,efficiency:1});
+  const o=model({mode,latitude:p.latitude,crop:c.params,soil:soilOf(p),weather_start:start,weather,
+    schedule:{crop_start:start,start_type:c.schedule.start_type,end_type:'earliest',crop_end:iso(ms(start)+(n-1)*DAY),max_duration:365,irrigation}});
+  o.daily=o.daily.filter(d=>d.dvs!==null);o.weather=weather;return o;
+}
+const fresh=(c,y)=>y/(1-WATER[c.id])*area()/1e4;
+const now=(mode,mm=+$('irr').value,start=cur.start,c=crop())=>run(mode,place(),c,start,mm,+$('freq').value);
+
+function plan(){
+  const c=crop(),p=place(),L=starts(p);
+  if(!L.includes(cur.start))cur.start=L.find(d=>d>=c.schedule.crop_start)||L[0];
+  dry=now('water_limited');wet=now('potential');
+  const s=dry.summary,y=s.twso,lost=wet.summary.twso>0?Math.max(0,1-y/wet.summary.twso):0,mm=+$('irr').value;
+  $('yield').textContent=kg(fresh(c,y));
+  $('verdict').textContent=`of ${part(c)==='grain'&&c.id==='maize'?'corn grain':CALL[c.id]}, at best, from ${(+$('area').value||1).toLocaleString('en-US')} ${{sqft:'sq ft',acre:'acres',m2:'m²',ha:'ha'}[$('unit').value]}. `+(!s.dom?'It would not ripen in time.':lost<.05?'The crop gets enough water.':lost<.2?'A little dry: more water would help.':lost<.6?`Too dry: it loses ${Math.round(lost*100)}% of its possible harvest.`:'Far too dry: most of the crop would fail.');
+  $('irrv').textContent=mm?depth(mm):'none';
+  $('watertip').textContent=tip+(mm?`Over the season that is ${vol(s.irrigation*10*area())} for your plot, on top of ${depth(rainIn(dry))} of rain.`:`Rain only: ${depth(rainIn(dry))} over the season.`);
+  const G=[[c.schedule.start_type==='sowing'?'Plant':'Seedlings up',dry.daily[0].day],...(c.schedule.start_type==='sowing'?[['Shoots appear',s.doe]]:[]),[{maize:'Flowering',barley:'Flowering',peanut:'Flowering'}[c.id]||cap(PART[c.id])+' start filling',s.doa],[s.dom?'Ready to harvest':'Not ripe by',s.dom||s.doh]];
+  $('steps').innerHTML=G.map(([k,d])=>`<li><b>${d?nice(d):'Not reached'}</b>${k}</li>`).join('');
+  const v=L.map(d=>ripe(run('water_limited',p,c,d,mm,+$('freq').value))),top=Math.max(1,...v.map(x=>x||0)),bi=v.indexOf(Math.max(...v.map(x=>x||0)));
+  $('months').innerHTML=L.map((d,i)=>`<button type="button" data-d="${d}" aria-pressed="${d===cur.start}" aria-label="${nice(d)}: ${v[i]==null?'does not ripen':kg(fresh(c,v[i]))}"><i style="height:${Math.round((v[i]||0)/top*130)}px"></i>${full(p)?mon(d)[0]:nice(d).replace(' ','\u00a0')}</button>`).join('');
+  $('monthtip').textContent=top<50?'Too dry in every month with this watering. Try adding water below.':`Best with this watering: ${nice(L[bi])}, about ${kg(fresh(c,v[bi]))}. Tap a bar to choose.`;
   const d=$('day'),f=d.max>1?d.value/d.max:.62;d.max=dry.daily.length-1;d.value=Math.round(f*d.max);
-  field();chart();sweep();
+  field();soilChart();
 }
+const cap=s=>s[0].toUpperCase()+s.slice(1),ripe=o=>o.summary?.dom?o.summary.twso:null;
+const rainIn=o=>o.weather.slice(0,o.daily.length).reduce((a,d)=>a+d.rain,0)*10;
+function least(){
+  const goal=now('potential').summary.twso*.95,ok=mm=>now('water_limited',mm).summary.twso>=goal,step=+$('irr').step,max=+$('irr').max;
+  if(ok(0)){$('irr').value=0;tip='Rain alone is enough here. ';}
+  else if(!ok(max)){$('irr').value=max;tip='Even this much falls short at this spacing. Try watering more often. ';}
+  else{let a=0,b=max/step;while(b-a>1){const m=(a+b)>>1;ok(m*step)?b=m:a=m}$('irr').value=b*step;tip=`${cap(depth(b*step))} each time gets you at least 95% of the possible harvest. `;}
+  plan();
+}
+function wetAt(d){const S=soilOf(place());return Math.max(0,Math.min(1,(d.sm-S.SMW)/(S.SMFCF-S.SMW)))}
 function field(){
-  const v=$('field'),W=v.clientWidth,H=v.clientHeight,d=dry.daily[$('day').value],g=H*.5,c=$('crop').value;
-  const site=place().soil,S={...site,...SOILS[$('soil').value]},deep=site.RDMSOL,px=(H-g-8)/Math.max(100,deep);
-  const wetness=Math.max(0,Math.min(1,(d.sm-S.SMW)/(S.SMFCF-S.SMW))),lai=Math.min(d.lai,6),ripe=Math.max(0,Math.min(1,(d.dvs-1.4)/.6));
-  const maxH={maize:.86,barley:.6,potato:.42,beet:.38,sweetpotato:.3,peanut:.34}[c]*g,up=d.dvs<0?0:Math.min(1,d.dvs/(c==='maize'||c==='barley'?1:.7)),h=up*maxH*(.35+.65*Math.min(1,lai/3));
-  const n=Math.max(5,Math.round(W/(c==='barley'?34:c==='maize'?62:86))),gap=W/n,rd=d.dvs<0?0:d.rd*px;
-  const store=Math.min(1,Math.sqrt(d.twso/Math.max(1,wet.summary.twso)));
-  const leaf=`color-mix(in oklab,var(--leaf),#c99a2e ${Math.round(ripe*75)}%)`;let o='';
-  o+=`<circle cx="${W*.86}" cy="${g*.32}" r="${Math.min(46,g*.2)}" fill="light-dark(#fff6d0,#f3e6c2)"/>`;
-  o+=`<rect y="${g}" width="${W}" height="${H-g}" fill="${css('soil')}"/><rect y="${g}" width="${W}" height="${Math.max(8,d.rd*px)}" fill="${css('wet')}" opacity="${(.1+.9*wetness).toFixed(2)}"/>`;
+  const v=$('field'),W=v.clientWidth,H=v.clientHeight;if(!W)return;
+  const d=dry.daily[$('day').value],g=H*.52,c=$('crop').value,px=(H-g-8)/Math.max(100,place().soil.RDMSOL);
+  const w=wetAt(d),lai=Math.min(d.lai,6),old=Math.max(0,Math.min(1,(d.dvs-1.4)/.6)),tall=c==='maize'||c==='barley';
+  const maxH={maize:.92,barley:.66,potato:.46,beet:.42,sweetpotato:.34,peanut:.38}[c]*g,up=d.dvs<0?0:Math.min(1,d.dvs/(tall?1:.7)),h=up*maxH*(.35+.65*Math.min(1,lai/3));
+  const n=Math.max(5,Math.round(W/(c==='barley'?34:c==='maize'?62:86))),gap=W/n,rd=d.dvs<0?0:d.rd*px,st=Math.min(1,Math.sqrt(d.twso/Math.max(1,wet.summary.twso)));
+  const leaf=`color-mix(in oklab,var(--leaf),#c99a2e ${Math.round(old*75)}%)`;
+  let o=`<circle cx="${W*.86}" cy="${g*.3}" r="${Math.min(40,g*.2)}" fill="light-dark(#fff6d0,#f3e6c2)"/><rect y="${g}" width="${W}" height="${H-g}" fill="${css('soil')}"/><rect y="${g}" width="${W}" height="${Math.max(8,d.rd*px)}" fill="${css('wet')}" opacity="${(.1+.9*w).toFixed(2)}"/>`;
   for(let i=0;i<n;i++){
     const x=gap*(i+.5),k=1+.08*Math.sin(i*7.3),y=g-h*k;
     if(rd>0)o+=`<path d="M${x} ${g}V${g+rd*.94}M${x} ${g+rd*.2}q${gap*.16} ${rd*.08} ${gap*.24} ${rd*.3}M${x} ${g+rd*.35}q${-gap*.16} ${rd*.08} ${-gap*.24} ${rd*.3}" fill="none" stroke="#f0d9b5" stroke-width="1.6"/>`;
     if(h<1)continue;
     const L=Math.min(gap*.62,h*.6)*(.4+.6*Math.min(1,lai/4)),m=c==='maize'?6:c==='barley'?3:5;
-    if(c==='maize'||c==='barley'){
+    if(tall){
       o+=`<path d="M${x} ${g}V${y}" stroke="${leaf}" stroke-width="${c==='maize'?5:2.5}"/>`;
       for(let j=0;j<m;j++){const s=j%2?1:-1,yy=g-h*k*(.15+.7*j/m);o+=`<path d="M${x} ${yy}q${s*L*.5} ${-L*.55} ${s*L} ${L*.12}q${-s*L*.5} ${-L*.3} ${-s*L} ${-L*.02}z" fill="${leaf}"/>`}
-      if(store>.05)o+=c==='maize'?`<ellipse cx="${x+7}" cy="${g-h*k*.5}" rx="${6*store}" ry="${19*store}" fill="#e9a91c" transform="rotate(14 ${x+7} ${g-h*k*.5})"/>`:`<ellipse cx="${x}" cy="${y-6}" rx="${4*store+1}" ry="${14*store}" fill="#d59a2b"/>`;
+      if(st>.05)o+=c==='maize'?`<ellipse cx="${x+7}" cy="${g-h*k*.5}" rx="${6*st}" ry="${19*st}" fill="#e9a91c" transform="rotate(14 ${x+7} ${g-h*k*.5})"/>`:`<ellipse cx="${x}" cy="${y-6}" rx="${4*st+1}" ry="${14*st}" fill="#d59a2b"/>`;
     }else{
       for(let j=0;j<m;j++){const a=(j/(m-1)-.5)*2,ex=x+a*gap*.5*Math.min(1,.4+lai/4),ey=y+Math.abs(a)*h*.5;o+=`<path d="M${x} ${g}Q${x+a*6} ${ey} ${ex} ${ey}Q${ex} ${(g+ey)/2} ${x} ${g}z" fill="${leaf}"/>`}
-      if(store>.05)o+=c==='beet'?`<path d="M${x-15*store} ${g-2}q${15*store} ${-8*store} ${30*store} 0q0 ${26*store} ${-15*store} ${48*store}q${-15*store} ${-22*store} ${-15*store} ${-48*store}z" fill="#f1e2cf"/>`:[[-15,16],[13,14],[-2,30]].map(([a,b])=>{const [w,t,k]={sweetpotato:[15,7,'#c65a6b'],peanut:[7,4.5,'#e6c88f']}[c]||[11,8,'#e3b566'];return `<ellipse cx="${x+a}" cy="${g+b}" rx="${w*store}" ry="${t*store}" fill="${k}"/>`}).join('');
+      if(st>.05)o+=c==='beet'?`<path d="M${x-15*st} ${g-2}q${15*st} ${-8*st} ${30*st} 0q0 ${26*st} ${-15*st} ${48*st}q${-15*st} ${-22*st} ${-15*st} ${-48*st}z" fill="#f1e2cf"/>`:[[-15,16],[13,14],[-2,30]].map(([a,b])=>{const [r,t,f]={sweetpotato:[15,7,'#c65a6b'],peanut:[7,4.5,'#e6c88f']}[c]||[11,8,'#e3b566'];return `<ellipse cx="${x+a}" cy="${g+b}" rx="${r*st}" ry="${t*st}" fill="${f}"/>`}).join('');
     }
   }
-  const tag=(y,t)=>`<text x="${W-14}" y="${y}" text-anchor="end" style="fill:#fff8ea;font-weight:600;paint-order:stroke;stroke:#2a1a10;stroke-width:4px">${t}</text>`;
-  o+=tag(H-34,`Roots ${d.dvs<0?'not started':Math.round(d.rd)+' cm deep'}`)+tag(H-13,`Root zone ${Math.round(wetness*100)}% full of usable water`);
+  o+=`<text x="${W-14}" y="${H-12}" text-anchor="end" style="fill:#fff8ea;font-weight:600;paint-order:stroke;stroke:#2a1a10;stroke-width:4px">Soil water ${Math.round(w*100)}% full</text>`;
   v.innerHTML=o;
-  $('when').textContent=nice(d.day)+', '+(d.dvs<0?'not up yet':d.dvs<1?'growing leaves':d.dvs<2?'filling '+({beet:'beets',potato:'tubers',sweetpotato:'roots',peanut:'pods',maize:'ears'}[c]||'grain'):'ripe');
+  $('when').textContent=nice(d.day)+', '+(d.dvs<0?'not up yet':d.dvs<1?'growing leaves':d.dvs<2?'filling '+part(crop()):'ready');
 }
-const axis=(max,n=4)=>{const r=max/n,p=10**Math.floor(Math.log10(r||1)),s=[1,2,5,10].find(k=>k*p>=r)*p;return Array.from({length:Math.floor(max/s)+1},(_,i)=>i*s)};
-function chart(){
-  const v=$('chart'),W=v.clientWidth,H=300,l=58,r=12,t=26,b=30,D=wet.daily.length>dry.daily.length?wet.daily:dry.daily,top=Math.max(1,...wet.daily.map(d=>d.tagp),...dry.daily.map(d=>d.tagp))*1.05;
-  const X=i=>l+(W-l-r)*i/(D.length-1),Y=y=>H-b-(H-b-t)*y/top,pts=(a,k)=>a.map((d,i)=>`${X(i).toFixed(1)},${Y(d[k]).toFixed(1)}`).join(' ');let o='';
-  for(const y of axis(top))o+=`<path d="M${l} ${Y(y)}H${W-r}" stroke="${css('line')}"/><text x="${l-8}" y="${Y(y)+5}" text-anchor="end">${num(y)}</text>`;
-  D.forEach((d,i)=>{if(d.day.endsWith('-01')&&X(i)<W-40)o+=`<text x="${X(i)}" y="${H-8}">${nice(d.day).slice(0,3)}</text>`});
-  o+=`<polygon points="${pts(wet.daily,'tagp')} ${X(wet.daily.length-1)},${Y(0)} ${X(0)},${Y(0)}" fill="${css('free')}"/><polygon points="${pts(dry.daily,'tagp')} ${X(dry.daily.length-1)},${Y(0)} ${X(0)},${Y(0)}" fill="${css('leaf')}"/><polygon points="${pts(dry.daily,'twso')} ${X(dry.daily.length-1)},${Y(0)} ${X(0)},${Y(0)}" fill="${css('beet')}"/>`;
-  const i=+$('day').value;o+=`<path d="M${X(i)} ${t}V${H-b}" stroke="${css('ink')}" stroke-width="2"/>`;
-  let x=8;for(const [k,c] of [['No water limit','free'],['This water','leaf'],['Yield','beet']]){o+=`<rect x="${x}" y="3" width="12" height="12" fill="${css(c)}"/><text x="${x+17}" y="14">${k}</text>`;x+=k.length*7.3+32}
+function axisMonths(days,X,W,H){let o='';days.forEach((d,i)=>{if(d.endsWith('-01')&&X(i)<W-26&&(W>520||days.length<200||+d.slice(5,7)%2))o+=`<text x="${X(i)}" y="${H-6}">${mon(d)}</text>`});return o}
+function soilChart(){
+  const v=$('soilchart'),W=v.clientWidth,H=240,l=46,b=28,t=10,D=dry.daily;if(!W)return;
+  const X=i=>l+(W-l-6)*i/Math.max(1,D.length-1),Y=y=>H-b-(H-b-t)*y,mm=+$('irr').value,e=+$('freq').value;let o='';
+  for(const [y,k] of [[0,'Empty'],[.5,'Half'],[1,'Full']])o+=`<path d="M${l} ${Y(y)}H${W-6}" stroke="${css('line')}"/><text x="0" y="${Y(y)+5}">${k}</text>`;
+  D.forEach((d,i)=>{const r=dry.weather[i].rain*10,w=mm&&i&&i%e===0&&i<250?mm:0;if(r+w>.5)o+=`<rect x="${X(i)-1.5}" y="${Y(Math.min(1,(r+w)/80))}" width="3" height="${(H-b-t)*Math.min(1,(r+w)/80)}" fill="light-dark(#b98a5e,#7f9fd6)"/>`});
+  o+=`<polyline points="${D.map((d,i)=>X(i).toFixed(1)+','+Y(wetAt(d)).toFixed(1)).join(' ')}" fill="none" stroke="${css('water')}" stroke-width="3"/>`;
+  const i=+$('day').value;o+=`<path d="M${X(i)} ${t}V${H-b}" stroke="${css('ink')}" stroke-width="2"/>`+axisMonths(D.map(d=>d.day),X,W,H);
   v.innerHTML=o;
 }
-function sweep(){
-  const v=$('sweep'),W=v.clientWidth,H=240,l=58,b=30,t=22,c=crop(),max=+$('shift').max,t0=performance.now(),a=[];
-  const step=max>100?15:5;for(let s=0;s<=max;s+=step)a.push([s,run('water_limited',s).summary.twso]);
-  took=performance.now()-t0;
-  const top=Math.max(1,...a.map(x=>x[1]))*1.08,best=a.reduce((p,q)=>q[1]>p[1]?q:p),bw=(W-l-8)/a.length,cur=Math.round($('shift').value/step)*step,Y=y=>H-b-(H-b-t)*y/top,at=s=>nice(iso(ms(c.schedule.crop_start)+s*DAY));let o='';
-  for(const y of axis(top,3))o+=`<path d="M${l} ${Y(y)}H${W-8}" stroke="${css('line')}"/><text x="${l-8}" y="${Y(y)+5}" text-anchor="end">${num(y)}</text>`;
-  a.forEach(([s,y],i)=>{o+=`<rect x="${l+i*bw+2}" y="${Y(y)}" width="${bw-4}" height="${H-b-Y(y)}" fill="${css(s===cur?'beet':'leaf')}"/>`;if(i%(W<560?4:2)===0&&l+i*bw<W-50)o+=`<text x="${l+i*bw+2}" y="${H-8}">${at(s)}</text>`});
-  v.innerHTML=o;
-  $('sweept').textContent=best[1]<50?'With these settings, no start date gives a worthwhile yield.':`Best of these start dates: ${at(best[0])}, at ${num(best[1])} kg/ha. That is ${a.length} full seasons, simulated in ${Math.max(1,Math.round(took))} ms.`;
+function compare(){
+  const p=place(),L=starts(p),mm=+$('irr').value,e=+$('freq').value,C=p.crops;
+  $('cmptitle').textContent=`Best months in ${p.name.split(',')[0]}`;
+  $('cmptip').textContent=`Best-case harvest from your plot, ${mm?`with ${depth(mm)} of water every ${e===7?'week':e===14?'2 weeks':e+' days'}`:'with rain only'}. Darker means closer to that crop's best. Tap one to see its plan.`;
+  const V=L.map(d=>C.map(c=>ripe(run('water_limited',p,c,d,mm,e)))),top=C.map((_,j)=>Math.max(1,...V.map(r=>r[j]||0)));
+  $('grid').innerHTML=`<thead><tr><th scope="col">Plant</th>${C.map(c=>`<th scope="col">${c.name.replace(', tropical','').replace('Grain m','M').replace('Spring b','B')}</th>`).join('')}</tr></thead><tbody>`+L.map((d,i)=>`<tr><th scope="row">${nice(d)}</th>${C.map((c,j)=>{const y=V[i][j];if(y==null)return '<td class="none">Not ripe</td>';const f=y/top[j];return `<td><button type="button" data-d="${d}" data-c="${c.id}" style="background:color-mix(in oklab,#1f6a2a ${Math.round(f*f*100)}%,#7d6a58)">${kg(fresh(c,y))}</button></td>`}).join('')}</tr>`).join('')+'</tbody>';
 }
-function fillCrops(keep){$('shift').max=place().max_shift;$('soil').options[0].textContent=place().soil_name;$('crop').innerHTML=place().crops.map(c=>`<option value="${c.id}">${c.name}</option>`).join('');if(place().crops.some(c=>c.id===keep))$('crop').value=keep}
+const METRIC={rain:{f:r=>r.rain*10,s:v=>v<1?(v>0?'under '+(us()?'0.05 in':'1 mm'):'no rain'):depth(v)+' of rain',c:'water'},temp:{f:r=>r.tmax,lo:r=>r.tmin,c:'beet'},sun:{f:r=>r.irrad/1e6,s:v=>v.toFixed(1)+' MJ/m² of sunlight',c:'free'},et:{f:r=>r.et0*10,s:v=>(us()?(v/25.4).toFixed(2)+' in':v.toFixed(1)+' mm')+' needed by a full-grown crop',c:'leaf'}};
+const rows=p=>p.weather.map((r,i)=>({day:iso(ms(p.weather_start)+i*DAY),...Object.fromEntries(p.columns.map((k,j)=>[k,r[j]]))}));
+function weather(){
+  const p=place(),R=rows(p),v=$('wchart'),W=v.clientWidth,H=260,k=$('metric').value,m=METRIC[k],l=54,b=28,t=12;
+  const tot=R.reduce((a,r)=>a+r.rain*10,0),need=R.reduce((a,r)=>a+r.et0*10,0);
+  $('wtitle').textContent=`${p.name}, ${p.year}`;
+  $('wsum').textContent=`${depth(tot)} of rain in ${full(p)?'the year':R.length+' days'}, against ${depth(need)} that a full-grown crop would need.`;
+  $('wd').max=R.length-1;const i=Math.min(+$('wd').value,R.length-1),A=R.map(m.f),lo=m.lo?R.map(m.lo):null;
+  const min=lo?Math.floor(Math.min(...lo)/5)*5:0,max=Math.max(...A)*1.04||1,X=i=>l+(W-l-6)*i/(R.length-1),Y=y=>H-b-(H-b-t)*(y-min)/(max-min);
+  const lab=y=>k==='rain'?depth(y):k==='temp'?deg(y):k==='et'?(us()?(y/25.4).toFixed(2)+' in':y.toFixed(0)+' mm'):y.toFixed(0);let o='';
+  for(let j=0;j<4;j++){const y=min+(max-min)*j/3.2;o+=`<path d="M${l} ${Y(y)}H${W-6}" stroke="${css('line')}"/><text x="0" y="${Y(y)+5}">${lab(y)}</text>`}
+  const bw=Math.max(1,(W-l)/R.length*.9);
+  o+=R.map((r,j)=>`<rect x="${(X(j)-bw/2).toFixed(1)}" y="${Y(A[j]).toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(0,(lo?Y(lo[j]):Y(min))-Y(A[j])).toFixed(1)}" fill="${css(m.c)}"/>`).join('');
+  o+=`<path d="M${X(i)} ${t}V${H-b}" stroke="${css('ink')}" stroke-width="2"/>`+axisMonths(R.map(r=>r.day),X,W,H);v.innerHTML=o;
+  $('wday').textContent=nice(R[i].day)+': '+(k==='temp'?`high ${deg(R[i].tmax)}, low ${deg(R[i].tmin)}`:m.s(A[i]));
+  const by={};R.forEach(r=>(by[r.day.slice(0,7)]??=[]).push(r));const avg=(a,f)=>a.reduce((s,r)=>s+f(r),0)/a.length;
+  $('wtable').innerHTML='<thead><tr><th scope="col">Month</th><th scope="col">Rain</th><th scope="col">High</th><th scope="col">Low</th><th scope="col">Crop needs</th></tr></thead><tbody>'+Object.values(by).map(a=>`<tr><th scope="row">${mon(a[0].day)}</th><td>${depth(a.reduce((s,r)=>s+r.rain*10,0))}</td><td>${deg(avg(a,r=>r.tmax))}</td><td>${deg(avg(a,r=>r.tmin))}</td><td>${depth(a.reduce((s,r)=>s+r.et0*10,0))}</td></tr>`).join('')+'</tbody>';
+  $('wsource').textContent=full(p)?'Temperature, rain, humidity and wind: airport station, via the Iowa Environmental Mesonet. Sunlight: NASA POWER satellite estimate.':"Source: PCSE's WOFOST test files. This record covers only part of the year.";
+}
+const view=()=>['plan','compare','weather'].find(v=>'#'+v===location.hash)||'plan';
+function draw(){
+  const v=view();for(const n of ['plan','compare','weather'])$('v-'+n).hidden=n!==v;
+  document.querySelectorAll('nav a').forEach(a=>a.hash==='#'+v?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
+  $('croplabel').hidden=v!=='plan';
+  try{({plan,compare,weather})[v]();$('fail').hidden=true}catch(e){$('fail').hidden=false;$('fail').textContent='That combination could not be simulated: '+e.message}
+  save();
+}
+const KEYS=['place','crop','irr','freq','area','unit','soil','rain','metric'];
+const state=()=>({...Object.fromEntries(KEYS.map(k=>[k,$(k).value])),start:cur.start,day:$('day').value,dmax:$('day').max,wd:$('wd').value});
+const save=()=>{try{localStorage.setItem('crop-planner',JSON.stringify(state()))}catch{}};
 const stop=()=>{clearInterval(timer);timer=0;$('play').textContent='Play'};
-const KEYS=['place','crop','soil','shift','rain','irr','day'];
-async function boot(saved){
+function fill(keep){const p=place();$('soil').options[0].textContent=p.soil_name;$('crop').innerHTML=p.crops.map(c=>`<option value="${c.id}">${c.name}</option>`).join('');if(p.crops.some(c=>c.id===keep))$('crop').value=keep}
+async function boot(s){
   try{
-    const raw=Uint8Array.from(atob(WOFOST_WASM),c=>c.charCodeAt(0));
-    const [m,r]=await Promise.all([WebAssembly.instantiate(raw),fetch('seasons.json')]);
+    const raw=Uint8Array.from(atob(WOFOST_WASM),c=>c.charCodeAt(0)),[m,r]=await Promise.all([WebAssembly.instantiate(raw),fetch('seasons.json')]);
     wasm=m.instance.exports;places=await r.json();
-  }catch(e){$('lead').textContent='The crop model could not start: '+e.message;return}
+  }catch(e){$('verdict').textContent='The crop model could not start: '+e.message;return}
   $('place').innerHTML=places.map(p=>`<option value="${p.id}">${p.name}</option>`).join('');
-  if(saved.place)$('place').value=saved.place;
-  fillCrops(saved.crop);
-  for(const k of KEYS.slice(2,6))if(saved[k]!=null)$(k).value=saved[k];
-  if(saved.day!=null){$('day').max=saved.max;$('day').value=saved.day}
-  let q=0;const soon=()=>{if(!q)q=requestAnimationFrame(()=>{q=0;try{update()}catch(e){$('lead').textContent='That combination could not be simulated: '+e.message}})};
-  for(const k of KEYS.slice(0,6))$(k).addEventListener('input',()=>{stop();if(k==='place')fillCrops($('crop').value);soon()});
-  $('day').addEventListener('input',()=>{stop();field();chart()});
-  $('play').addEventListener('click',()=>{
-    if(timer)return stop();
-    const d=$('day');if(+d.value>=+d.max)d.value=0;$('play').textContent='Pause';
-    timer=setInterval(()=>{if(+d.value>=+d.max)return stop();d.value=+d.value+1;field();chart()},60)});
-  const ro=new ResizeObserver(()=>{if(dry){field();chart();sweep()}});ro.observe($('chart'));
-  update();
+  if(places.some(p=>p.id===s.place))$('place').value=s.place;
+  fill(s.crop);for(const k of KEYS.slice(2)){const o=$(k).value;if(s[k]!=null){$(k).value=s[k];if($(k).value==='')$(k).value=o}}
+  cur.start=s.start||(full(place())?place().year+'-03-01':null);if(s.dmax>1){$('day').max=s.dmax;$('day').value=s.day}$('wd').max=400;$('wd').value=s.wd??60;
+  let q=0;const soon=()=>{if(!q)q=requestAnimationFrame(()=>{q=0;draw()})};
+  for(const k of KEYS)$(k).addEventListener('input',()=>{stop();tip='';if(k==='place'){fill($('crop').value);cur.start=full(place())?place().year+'-03-01':null}if(k==='crop'&&!full(place()))cur.start=null;soon()});
+  $('wd').addEventListener('input',soon);addEventListener('hashchange',()=>{stop();draw();scrollTo(0,0)});
+  const step=()=>{field();soilChart()};$('day').addEventListener('input',()=>{stop();step()});
+  $('months').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;stop();cur.start=b.dataset.d;tip='';draw();document.querySelector('#months [aria-pressed=true]')?.focus({preventScroll:true})});
+  $('grid').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;$('crop').value=b.dataset.c;cur.start=b.dataset.d;tip='';location.hash='plan'});
+  $('least').addEventListener('click',()=>{stop();least();save()});
+  $('play').addEventListener('click',()=>{if(timer)return stop();const d=$('day');if(+d.value>=+d.max)d.value=0;$('play').textContent='Pause';timer=setInterval(()=>{if(+d.value>=+d.max)return stop();d.value=+d.value+1;step()},60)});
+  $('copy').addEventListener('click',async()=>{const R=rows(place()),K=[['tmax_c','tmax',1],['tmin_c','tmin',1],['rain_mm','rain',10],['sun_mj_m2','irrad',1e-6],['crop_need_mm','et0',10]];
+    const t='date,'+K.map(k=>k[0]).join(',')+'\n'+R.map(r=>r.day+','+K.map(k=>+(r[k[1]]*k[2]).toFixed(2)).join(',')).join('\n');
+    try{await navigator.clipboard.writeText(t);$('copied').textContent=`Copied ${R.length} days. Paste into a spreadsheet.`}catch{$('copied').textContent='Copying was blocked by your browser.'}});
+  let last=0;const ro=new ResizeObserver(()=>{if(innerWidth!==last){last=innerWidth;soon()}});ro.observe(document.body);
+  draw();
 }
-const hot=window.claude?.hot;
-hot?.snapshot?.(()=>({...Object.fromEntries(KEYS.map(k=>[k,$(k).value])),max:$('day').max}));
-hot?.ready?hot.ready(d=>boot(d||{})):boot(hot?.data??{});
+let old={};try{old=JSON.parse(localStorage.getItem('crop-planner'))||{}}catch{}
+const hot=window.claude?.hot,go=d=>boot({...old,...(d?.irr!=null?d:{})});
+hot?.snapshot?.(()=>places?state():{});hot?.ready?hot.ready(go):go(hot?.data);
 }
 </script>
 </body>
