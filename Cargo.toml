@@ -8,7 +8,7 @@ description = "Rust port of the WOFOST 7.2 crop growth model, checked day by day
 repository = "https://github.com/mdemichele/wofost-rs"
 keywords = ["agriculture", "crop", "simulation", "wofost"]
 categories = ["science", "simulation"]
-exclude = ["demo", "tests/data", "tests/pcse.rs", "tools", ".github"]
+exclude = ["data", "demo", "tests/data", "tests/pcse.rs", "tools", ".github"]
 
 [lib]
 name = "wofost"

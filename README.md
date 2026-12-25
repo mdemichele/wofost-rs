@@ -33,6 +33,7 @@ one core.
 ```sh
 cargo run --release -- examples/potato.json          # season summary
 cargo run --release -- examples/potato.json --csv    # daily values
+cargo run --release -- examples/kahului-sweet-potato.json
 cargo run --release --example ensemble               # 10,000 seasons
 ```
 
@@ -58,6 +59,18 @@ cd demo && ./make-wasm-js.sh && python3 -m http.server
 
 The script is only needed after changing the model.
 
+## Hawaii data
+
+[data/hawaii](data/hawaii) has daily 2025 weather for Kahului and Hilo, checked
+against published monthly summaries. The demo and the Kahului example pair it
+with WOFOST's tropical settings for sweet potato, corn and peanut.
+
+Those settings are general ones from 1988, and the soil is a typical loam rather
+than a measured one. Use the results to compare options, such as irrigation or
+planting dates. They have not been checked against real Hawaii harvests.
+
+`tools/make_demo_data.py` rebuilds these files.
+
 ## What is covered
 
 - Potential and water-limited production, with PCSE's classic water balance for
@@ -81,4 +94,7 @@ your variety and site. Don't use the output on its own to make farm decisions.
 licensed under the EUPL, version 1.1 or later. This is a modified version of its
 WOFOST 7.2 code, translated to Rust in December 2026 from commit
 `ecd5648803fd23e6d81bb0bfa9e2abef3f212c4f`. The files in `tests/data`,
-`examples` and `demo/seasons.json` are derived from PCSE's test data.
+`examples` and `demo/seasons.json` are derived from PCSE's test data. The
+tropical crop settings come from
+[WOFOST_crop_parameters](https://github.com/ajwdewit/WOFOST_crop_parameters)
+(EUPL-1.2, commit `fc6eda4`), originally collected by H.D.J. van Heemst.

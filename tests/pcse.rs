@@ -135,3 +135,15 @@ fn irrigation_raises_yield_in_a_dry_summer() {
     assert!(wet.twso > dry.twso);
     assert!((wet.irrigation - 9.6).abs() < 1e-9);
 }
+
+#[test]
+fn kahului_sweet_potato_needs_irrigation() {
+    let mut s: Scenario =
+        serde_json::from_str(include_str!("../examples/kahului-sweet-potato.json")).unwrap();
+    let wet = s.run().unwrap().summary.unwrap();
+    // PCSE 6.1.1 gives 10885 kg/ha for the same input.
+    assert_eq!(wet.twso.round(), 10885.);
+    s.schedule.irrigation.clear();
+    let dry = s.run().unwrap().summary.unwrap();
+    assert!(dry.twso < 0.1 * wet.twso);
+}
