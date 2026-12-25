@@ -1,0 +1,32 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo test --release --locked
+  compare:
+    name: compare with PCSE
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: ajwdewit/pcse
+          ref: ecd5648803fd23e6d81bb0bfa9e2abef3f212c4f
+          path: upstream
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install pcse==6.1.1
+      - run: cargo build --release --locked
+      - run: python tools/compare.py upstream --random 300

@@ -1,0 +1,27 @@
+[package]
+name = "wofost-rs"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.74"
+license = "EUPL-1.2"
+description = "Rust port of the WOFOST 7.2 crop growth model, checked day by day against PCSE"
+repository = "https://github.com/mdemichele/wofost-rs"
+keywords = ["agriculture", "crop", "simulation", "wofost"]
+categories = ["science", "simulation"]
+exclude = ["demo", "tests/data", "tests/pcse.rs", "tools", ".github"]
+
+[lib]
+name = "wofost"
+crate-type = ["rlib", "cdylib"]
+
+[[bin]]
+name = "wofost"
+path = "src/main.rs"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["float_roundtrip"] }
+
+[profile.release]
+lto = true
+codegen-units = 1
